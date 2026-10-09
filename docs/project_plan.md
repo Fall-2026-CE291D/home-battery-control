@@ -1,0 +1,45 @@
+# Project Plan
+
+A home with new solar (5 kW) and a battery (10 kWh / 5 kW) buys electricity at PG&E Flex hourly prices. Every hour, a
+controller decides how much to charge or discharge the battery to minimize the annual bill. The battery charges
+from surplus solar or the grid; selling to the grid is not allowed (surplus solar with a full battery is curtailed).
+
+**Research question:** when do better forecasts and smarter control meaningfully increase savings?
+
+## Steps
+
+| Step | Goal | Main tasks | Data |
+|---|---|---|---|
+| **1** ML load forecasting + MPC | Does MPC with ML forecasts beat simple rules, and how close is it to the best possible? | Random forest (main) and XGBoost (comparison) load forecasts; MPC (24 h LP, apply first hour); compare with no battery, rule-based, "tomorrow = today" forecast, perfect-foresight LP | D1, D2, D4 |
+| **2** Weather-informed forecasting | When does forecast quality matter for cost? | Add weather forecasts and a solar forecast; forecast error vs cost; ablation over input groups; sizing (solar 3/5/8 kW × battery 5/10/15 kWh) | D1-D4 |
+| **3** Reinforcement learning | Can a learned controller match MPC? | Simulator as RL environment (reward: −cost); PPO or DQN trained on 30 homes, tested on held-out homes/periods; compare cost and run time with MPC | D1-D4 |
+| **4** Battery degradation | How does wear cost change the strategy? | Add κ·Σ(c+d) to the objective at several κ; compare cycling and net savings | D1-D4 |
+
+Steps 1-2 use one representative home. D1 load, D2 actual weather and solar, D3 weather forecasts, D4 Flex price
+(see [`data/README.md`](../data/README.md)).
+
+## Notes for implementation
+
+- Forecast models: features = hour, weekday, month, holiday, lagged load (1 h, 24 h, 168 h); Step 2 adds `fc1_*`
+  forecasts. Split by time (e.g. Jan-Aug train, Sep-Oct validation, Nov-Dec test).
+- LPs (MPC, perfect foresight): the final-SoC rule below keeps savings from coming from emptying the battery.
+- Metrics: annual bill, savings %, grid import, solar self-consumption, battery throughput; forecasts by MAE / RMSE.
+
+## Default parameters
+
+Baseline case; change them in code when you vary sizes in Step 2.
+
+| Parameter | Default | Where |
+|---|---|---|
+| Solar size | 5 kW (Step 2: 3 / 5 / 8) | `data.scenario(..., pv_kw=5)` |
+| Battery capacity / power | 10 kWh / 5 kW (Step 2: 5 / 10 / 15 kWh) | `simulator.Battery(capacity_kwh=10, power_kw=5)` |
+| Efficiency | 0.9 each way (charging and discharging) | `Battery(eta=0.9)` |
+| Starting state of charge | 5 kWh | `Battery(soc0_kwh=5)` |
+| Time step / MPC horizon | 1 hour / 24 hours | |
+| Selling to the grid | not allowed (surplus solar is curtailed) | `simulator.simulate` |
+| End-of-horizon rule | final SoC = starting SoC (add this to the MPC and perfect-foresight LPs) | |
+
+## Optional extras
+
+Selling surplus solar to the grid · all 30 homes for Steps 1-2 · fixed time-of-use rate (E-ELEC) vs Flex ·
+real-home check with Green Button data and `data/recent_2024_2026/` · 2-day-ahead planning (`fc2_*`).
