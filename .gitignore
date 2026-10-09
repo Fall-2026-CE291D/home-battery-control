@@ -1,0 +1,24 @@
+# data and outputs (data live in the data-v1 release)
+data/*
+!data/README.md
+results/
+*.zip
+*.parquet
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.ipynb_checkpoints/
+.pytest_cache/
+
+# latex build files
+*.aux
+*.log
+*.out
+*.synctex.gz
+*.fdb_latexmk
+*.fls
+
+# os
+.DS_Store
