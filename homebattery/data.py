@@ -49,7 +49,12 @@ def price_export() -> pd.Series:
 TRANSMISSION_USD_KWH = 0.04638 + 0.00453
 
 
-def scenario(bldg_id: int, pv_kw: float = 5.0, transmission: float = TRANSMISSION_USD_KWH) -> pd.DataFrame:
-    """One home's hourly inputs: load L, solar S (= pv_kw x PV per kW), price p (Flex + transmission)."""
+def scenario(bldg_id: int, pv_kw: float = 5.0, transmission: float = TRANSMISSION_USD_KWH,
+             export: bool = False) -> pd.DataFrame:
+    """One home's hourly inputs: load L, solar S (= pv_kw x PV per kW), price p (Flex + transmission).
+    export=True adds p_exp (export credit), which lets the simulator sell surplus solar."""
     S = pv_kw * weather_actual()["om_pv_est_kwh_per_kw"]
-    return pd.DataFrame({"L": load(bldg_id), "S": S, "p": price_flex() + transmission}).dropna()
+    d = pd.DataFrame({"L": load(bldg_id), "S": S, "p": price_flex() + transmission})
+    if export:
+        d["p_exp"] = price_export()
+    return d.dropna()

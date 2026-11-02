@@ -13,8 +13,8 @@ def savings(sim: pd.DataFrame, baseline: pd.DataFrame) -> float:
 
 
 def self_consumption(sim: pd.DataFrame, solar: pd.Series) -> float:
-    """Share of solar output used on site (not curtailed)."""
-    return 1.0 - float(sim["X"].sum()) / float(solar.sum())
+    """Share of solar output used on site (not curtailed or exported)."""
+    return 1.0 - float(sim["X"].sum() + sim["E"].sum()) / float(solar.sum())
 
 
 def mae(y, yhat) -> float:

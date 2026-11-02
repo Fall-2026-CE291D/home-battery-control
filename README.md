@@ -52,7 +52,7 @@ print(metrics.bill(base), metrics.bill(run), metrics.savings(run, base))
 | File | What it has | Add here |
 |---|---|---|
 | `homebattery/data.py` | Load a home's load, weather, forecasts and prices; `scenario(bldg_id, pv_kw)` | new data loaders |
-| `homebattery/simulator.py` | Battery model, hourly simulation, bill (no selling; surplus solar is curtailed) | |
+| `homebattery/simulator.py` | Battery model, hourly simulation, bill (no selling by default; surplus solar is curtailed) | |
 | `homebattery/forecasting.py` | `persistence` ("tomorrow = today") | random forest, XGBoost (Steps 1-2) |
 | `homebattery/controllers.py` | `rule_based` | MPC, perfect foresight (Step 1), RL policy (Step 3), degradation cost (Step 4) |
 | `homebattery/metrics.py` | bill, savings, self-consumption, MAE, RMSE | new metrics |

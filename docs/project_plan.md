@@ -39,7 +39,7 @@ Baseline case; change them in code when you vary sizes in Step 2.
 | Efficiency | 0.9 each way (charging and discharging) | `Battery(eta=0.9)` |
 | Starting state of charge | 5 kWh | `Battery(soc0_kwh=5)` |
 | Time step / MPC horizon | 1 hour / 24 hours | |
-| Selling to the grid | not allowed (surplus solar is curtailed) | `simulator.simulate` |
+| Selling to the grid | not allowed (surplus solar is curtailed); extension: `export=True` | `data.scenario(..., export=False)` |
 | Price | Flex + transmission $0.051/kWh | `data.scenario(..., transmission=0.051)` |
 | End-of-horizon rule | final SoC = starting SoC (add this to the MPC and perfect-foresight LPs) | |
 
@@ -58,5 +58,7 @@ evenings. If time allows, allow exports:
 - Do not export grid-charged energy (e.g. G⁻ ≤ S + d and no grid charging for export), to avoid buy-and-resell.
 - Data: `data.price_export()` (PG&E 2026 export credit price sheet on the 2018 calendar; mean about
   $0.10/kWh, up to $1.19 on August-September evenings). How the Flex pilot pays exports is not published.
-- Tip: write the simulator and LPs with G⁺ / G⁻ from the start so this is a parameter change.
+- Simulator: done. `data.scenario(..., export=True)` adds `p_exp`; the simulator then exports surplus (column `E`)
+  and charges the battery from surplus solar only. LPs (MPC, perfect foresight): write them with G⁺ / G⁻ from the
+  start so this is a parameter change.
 

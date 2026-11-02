@@ -19,7 +19,7 @@ def test_energy_balance_and_limits():
     data, b = toy(), Battery()
     sim = simulate(rule_based, data, b)
     lhs = sim["G"] + data["S"] + sim["d"]
-    rhs = data["L"] + sim["c"] + sim["X"]
+    rhs = data["L"] + sim["c"] + sim["E"] + sim["X"]
     assert np.allclose(lhs, rhs)
     assert (sim["soc"] >= -1e-9).all() and (sim["soc"] <= b.capacity_kwh + 1e-9).all()
     assert (sim[["c", "d"]] <= b.power_kw + 1e-9).all().all()
@@ -29,6 +29,16 @@ def test_energy_balance_and_limits():
 def test_battery_lowers_bill_on_toy_case():
     data = toy()
     assert metrics.bill(simulate(rule_based, data, Battery())) < metrics.bill(no_battery(data))
+
+
+def test_export_credits_surplus_and_blocks_grid_charging():
+    data = toy()
+    data["p_exp"] = 0.05
+    sim = simulate(lambda t, soc, d: 5.0, data, Battery())            # always ask to charge at full power
+    assert (sim["X"] == 0).all() and sim["E"].sum() > 0
+    assert (sim["c"] <= np.maximum(data["S"] - data["L"], 0) + 1e-9).all()   # charged from surplus solar only
+    assert np.allclose(sim["cost"], data["p"] * sim["G"] - 0.05 * sim["E"])
+    assert metrics.bill(no_battery(data)) < metrics.bill(no_battery(toy()))  # selling lowers the bill
 
 
 def test_real_data_smoke():
