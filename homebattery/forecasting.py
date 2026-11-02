@@ -78,6 +78,33 @@ def ml_forecast_matrix(load: pd.Series, kind: str = "rf", horizon: int = 24, n_b
     return np.clip(out, 0, None).reshape(len(load), horizon)
 
 
+# ---- Pooled forecasts for an unseen home ----
+# One model trained on the other homes only, so it works for a newly installed home with no training history.
+# Homes differ in size, so every load feature and target is divided by that home's Jan-Aug mean load (its scale)
+# and the forecast is multiplied back. Compared with per-home models in scripts/forecast_global_vs_local.py.
+LOAD_FEATURES = ["lag_1h", "mean_24h", "lag_24h", "lag_168h", "same_hour_7d"]
+
+
+def _scaled_features(load: pd.Series, horizon: int = 24):
+    scale = load[load.index.month <= 8].mean()
+    F = _features(load, horizon)
+    F[LOAD_FEATURES + ["target"]] /= scale
+    return F, scale
+
+
+def pooled_forecast_matrix(load: pd.Series, other_loads, kind: str = "rf", horizon: int = 24) -> np.ndarray:
+    """Forecasts for `load` (shape hours x horizon, for mpc()) from a model trained on `other_loads` (a list of
+    the other homes' load series, full year). The home's own load is never used for training."""
+    tables = [_scaled_features(other, horizon)[0] for other in other_loads]
+    train = pd.concat([F[F["origin"] >= 168] for F in tables])   # one week of history needed for the lags
+    model = make_model(kind)
+    if kind == "rf":
+        model.set_params(n_estimators=50, max_samples=0.05)   # ~6 M rows: subsample each tree to keep it fast
+    model.fit(train[FEATURES], train["target"])
+    F, scale = _scaled_features(load, horizon)
+    return np.clip(model.predict(F[FEATURES]) * scale, 0, None).reshape(len(load), horizon)
+
+
 def test_mae(load: pd.Series, kind: str = "rf", horizon: int = 24) -> float:
     """Plan split: train on forecasts made Jan-Aug, report MAE (kWh) on forecasts made Nov-Dec."""
     F = _features(load, horizon)
