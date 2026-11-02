@@ -4,7 +4,8 @@ import pytest
 
 from homebattery.simulator import Battery, simulate, no_battery
 from homebattery import metrics
-from homebattery.controllers import rule_based, perfect_foresight
+from homebattery.controllers import rule_based, perfect_foresight, mpc
+from homebattery.forecasting import persistence, forecast_matrix
 
 
 def toy(hours=48):
@@ -48,6 +49,17 @@ def test_perfect_foresight_is_best_and_ends_at_start_soc():
     assert sim.attrs["final_soc"] == pytest.approx(b.soc0_kwh, abs=1e-4)
     data["p_exp"] = 0.05                                               # also solves with selling
     assert metrics.bill(simulate(perfect_foresight(data, b), data, b)) < metrics.bill(sim)
+
+
+def test_mpc_runs_and_is_close_to_perfect_foresight_with_actual_values():
+    data, b = toy(96), Battery()
+    best = metrics.bill(simulate(perfect_foresight(data, b), data, b))
+    assert metrics.bill(simulate(mpc(b), data, b)) <= best + 0.05
+    Lf, Sf = forecast_matrix(persistence, data["L"]), forecast_matrix(persistence, data["S"])
+    assert Lf.shape == (96, 24)
+    assert metrics.bill(simulate(mpc(b, Lf, Sf), data, b)) < metrics.bill(no_battery(data))
+    data["p_exp"] = 0.05
+    simulate(mpc(b, Lf, Sf), data, b)                                  # also runs with selling
 
 
 def test_real_data_smoke():
