@@ -62,6 +62,18 @@ def test_mpc_runs_and_is_close_to_perfect_foresight_with_actual_values():
     simulate(mpc(b, Lf, Sf), data, b)                                  # also runs with selling
 
 
+def test_ml_features_use_only_past_load():
+    from homebattery.forecasting import _features, FEATURES
+    idx = pd.date_range("2018-01-01", periods=400, freq="h")
+    load = pd.Series(np.random.default_rng(0).random(400), index=idx)
+    t = 300
+    before = _features(load).query("origin == @t")[FEATURES]
+    changed = load.copy()
+    changed.iloc[t:] += 10.0                                           # change the load from hour t on
+    after = _features(changed).query("origin == @t")[FEATURES]
+    pd.testing.assert_frame_equal(before, after)                       # forecasts made at t cannot see it
+
+
 def test_real_data_smoke():
     data_mod = pytest.importorskip("homebattery.data")
     try:
