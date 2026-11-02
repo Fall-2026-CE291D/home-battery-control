@@ -40,6 +40,7 @@ Baseline case; change them in code when you vary sizes in Step 2.
 | Starting state of charge | 5 kWh | `Battery(soc0_kwh=5)` |
 | Time step / MPC horizon | 1 hour / 24 hours | |
 | Selling to the grid | not allowed (surplus solar is curtailed) | `simulator.simulate` |
+| Price | Flex + transmission $0.051/kWh | `data.scenario(..., transmission=0.051)` |
 | End-of-horizon rule | final SoC = starting SoC (add this to the MPC and perfect-foresight LPs) | |
 
 ## Optional extras

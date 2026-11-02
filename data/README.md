@@ -38,7 +38,9 @@ The household load (NREL) is simulated with actual 2018 weather, so everything i
 
 1. Loads are simulated, not measured.
 2. Prices are from a later year, so 2018 heat waves and price spikes don't line up day by day.
-3. Flex prices exclude non-dynamic charges.
+3. The published Flex price leaves out transmission; `scenario()` adds it ($0.051/kWh, E-ELEC tariff). The rest of
+   the bill is a fixed subscription charge that the battery cannot change, so bills here are not full bills: report
+   savings in dollars, not as a percent of the bill.
 4. Solar is from a simple model (correlation 0.98 with NREL's simulated PV, about 15 % more energy per year).
 
 ## Sources

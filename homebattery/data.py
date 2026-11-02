@@ -39,7 +39,12 @@ def price_flex() -> pd.Series:
     return _read("price_pge_flex_on_2018_calendar.csv")["flex_price_usd_kwh"]
 
 
-def scenario(bldg_id: int, pv_kw: float = 5.0) -> pd.DataFrame:
-    """One home's hourly inputs: load L, solar S (= pv_kw x PV per kW), price p."""
+# Transmission charge on E-ELEC (transmission + adjustments, $/kWh). PG&E adds it to the
+# Flex price on bills but leaves it out of the published price. Source: E-ELEC tariff, Mar 2026.
+TRANSMISSION_USD_KWH = 0.04638 + 0.00453
+
+
+def scenario(bldg_id: int, pv_kw: float = 5.0, transmission: float = TRANSMISSION_USD_KWH) -> pd.DataFrame:
+    """One home's hourly inputs: load L, solar S (= pv_kw x PV per kW), price p (Flex + transmission)."""
     S = pv_kw * weather_actual()["om_pv_est_kwh_per_kw"]
-    return pd.DataFrame({"L": load(bldg_id), "S": S, "p": price_flex()}).dropna()
+    return pd.DataFrame({"L": load(bldg_id), "S": S, "p": price_flex() + transmission}).dropna()
