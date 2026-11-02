@@ -9,7 +9,7 @@ machine-learning forecasts of tomorrow's household load and solar output.
 
 ![Project framework](docs/framework.png)
 
-Full plan: [`docs/project_plan.md`](docs/project_plan.md) · data description: [`data/README.md`](data/README.md)
+Full plan: [`docs/project_plan.md`](docs/project_plan.md) · data description: [`data/README.md`](data/README.md) · reports: [`docs/reports/`](docs/reports/)
 
 ## 1. Set up (once)
 
