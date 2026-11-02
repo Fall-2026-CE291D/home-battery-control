@@ -39,7 +39,7 @@ Baseline case; change them in code when you vary sizes in Step 2.
 | Efficiency | 0.9 each way (charging and discharging) | `Battery(eta=0.9)` |
 | Starting state of charge | 5 kWh | `Battery(soc0_kwh=5)` |
 | Time step / MPC horizon | 1 hour / 24 hours | |
-| Selling to the grid | not allowed (surplus solar is curtailed) | `simulator.simulate` |
+| Selling to the grid | not allowed (surplus solar is curtailed); extension: `export=True` | `data.scenario(..., export=False)` |
 | Price | Flex + transmission $0.051/kWh | `data.scenario(..., transmission=0.051)` |
 | End-of-horizon rule | final SoC = starting SoC (add this to the MPC and perfect-foresight LPs) | |
 
@@ -50,12 +50,20 @@ real-home check with Green Button data and `data/recent_2024_2026/` · 2-day-ahe
 
 ### Extension: export credits (Net Billing Tariff)
 
+**Status: later step, after Steps 1-3 (not for the midterm).** The data and simulator support are already in
+`main` (merged early to avoid conflicts) but are off by default (`export=False`); whether to run this analysis is
+still to be decided as a team. Question it would answer: does smarter control (MPC vs rule-based) matter more
+when exports are allowed?
+
 Under California's Net Billing Tariff, exports earn an hourly credit: small at midday, higher on late-summer
 evenings. If time allows, allow exports:
 
 - Split grid flow into import G⁺(t) ≥ 0 and export G⁻(t) ≥ 0 with L + c − S − d = G⁺ − G⁻.
 - Objective: min Σ [p(t)·G⁺(t) − p_exp(t)·G⁻(t)]; still an LP. p_exp = 0 recovers the no-export baseline.
 - Do not export grid-charged energy (e.g. G⁻ ≤ S + d and no grid charging for export), to avoid buy-and-resell.
-- Data needed: hourly PG&E NBT export rates; check how they apply to Flex pilot customers.
-- Tip: write the simulator and LPs with G⁺ / G⁻ from the start so this is a parameter change.
+- Data: `data.price_export()` (PG&E 2026 export credit price sheet on the 2018 calendar; mean about
+  $0.10/kWh, up to $1.19 on August-September evenings). How the Flex pilot pays exports is not published.
+- Simulator: done. `data.scenario(..., export=True)` adds `p_exp`; the simulator then exports surplus (column `E`)
+  and charges the battery from surplus solar only. LPs (MPC, perfect foresight): write them with G⁺ / G⁻ from the
+  start so this is a parameter change.
 

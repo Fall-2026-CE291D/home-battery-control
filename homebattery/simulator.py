@@ -1,8 +1,12 @@
-"""Hourly battery simulation and bill (no selling to the grid; surplus solar is curtailed).
+"""Hourly battery simulation and bill.
 
 Dynamics: SoC(t+1) = SoC(t) + eta*c(t) - d(t)/eta
-Balance:  G(t) + S(t) + d(t) = L(t) + c(t) + X(t),  G >= 0 grid import, X >= 0 curtailed solar
-Bill:     sum_t p(t) * G(t)
+Balance:  G(t) + S(t) + d(t) = L(t) + c(t) + E(t) + X(t),  G >= 0 grid import, E >= 0 export, X >= 0 curtailed solar
+Bill:     sum_t p(t) * G(t) - p_exp(t) * E(t)
+
+Default: no selling, so surplus solar is curtailed (E = 0). If `data` has a `p_exp` column (export credit, see
+`data.scenario(..., export=True)`), surplus is exported instead, and the battery charges only from surplus solar so
+that no grid energy is resold.
 """
 from dataclasses import dataclass
 import numpy as np
@@ -29,16 +33,22 @@ def step(battery: Battery, soc: float, u: float) -> tuple[float, float, float]:
 
 def simulate(controller, data: pd.DataFrame, battery: Battery) -> pd.DataFrame:
     """Run a controller hour by hour. `controller(t, soc, data)` returns requested power u (kW).
-    `data` has columns L (load), S (solar), p (price) indexed by hour."""
+    `data` has columns L (load), S (solar), p (price) indexed by hour, and optionally p_exp (export credit)."""
+    export = "p_exp" in data
     soc, rows = battery.soc0_kwh, []
     for t in range(len(data)):
         L, S, p = data["L"].iat[t], data["S"].iat[t], data["p"].iat[t]
-        soc_new, c, d = step(battery, soc, controller(t, soc, data))
+        p_exp = data["p_exp"].iat[t] if export else 0.0
+        u = controller(t, soc, data)
+        if export:
+            u = min(u, max(S - L, 0.0))          # charge from surplus solar only (no buy-and-resell)
+        soc_new, c, d = step(battery, soc, u)
         net = L + c - S - d                      # > 0 buy from grid, < 0 surplus
-        G, X = max(net, 0.0), max(-net, 0.0)     # surplus is curtailed (no selling)
-        rows.append((soc, c, d, G, X, p * G))
+        G, surplus = max(net, 0.0), max(-net, 0.0)
+        E, X = (surplus, 0.0) if export else (0.0, surplus)
+        rows.append((soc, c, d, G, E, X, p * G - p_exp * E))
         soc = soc_new
-    out = pd.DataFrame(rows, index=data.index, columns=["soc", "c", "d", "G", "X", "cost"])
+    out = pd.DataFrame(rows, index=data.index, columns=["soc", "c", "d", "G", "E", "X", "cost"])
     out.attrs["final_soc"] = soc
     return out
 

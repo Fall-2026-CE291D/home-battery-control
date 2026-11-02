@@ -23,17 +23,17 @@ pip install -r requirements.txt
 ## 2. Get the data
 
 Data are **not in git**. They are attached to the
-[`data-v1` release](https://github.com/Fall-2026-CE291D/home-battery-control/releases/tag/data-v1):
-`data-v1-main.zip` (everything Steps 1-4 need) and `data-v1-raw.zip` (original downloads, only to rebuild the data).
+[`data-v2` release](https://github.com/Fall-2026-CE291D/home-battery-control/releases/tag/data-v2):
+`data-v2-main.zip` (everything Steps 1-4 need) and `data-v2-raw.zip` (original downloads, only to rebuild the data).
 
 - **GitHub CLI:** install once (`brew install gh` on macOS, or [cli.github.com](https://cli.github.com)), log in once
   with `gh auth login` (GitHub.com → HTTPS → web browser), then:
   ```bash
   bash scripts/download_data.sh          # add --raw to also get data/raw/
   ```
-- **By hand:** download `data-v1-main.zip` from the release page and unzip it into `data/`.
+- **By hand:** download `data-v2-main.zip` from the release page and unzip it into `data/`.
 
-Check: `data/main_2018/` contains six `.csv` files. Then run the tests: `python -m pytest -q`.
+Check: `data/main_2018/` contains seven `.csv` files. Then run the tests: `python -m pytest -q`.
 
 ## 3. Use the code
 
@@ -52,12 +52,12 @@ print(metrics.bill(base), metrics.bill(run), metrics.savings(run, base))
 | File | What it has | Add here |
 |---|---|---|
 | `homebattery/data.py` | Load a home's load, weather, forecasts and prices; `scenario(bldg_id, pv_kw)` | new data loaders |
-| `homebattery/simulator.py` | Battery model, hourly simulation, bill (no selling; surplus solar is curtailed) | |
+| `homebattery/simulator.py` | Battery model, hourly simulation, bill (no selling by default; surplus solar is curtailed) | |
 | `homebattery/forecasting.py` | `persistence` ("tomorrow = today") | random forest, XGBoost (Steps 1-2) |
 | `homebattery/controllers.py` | `rule_based` | MPC, perfect foresight (Step 1), RL policy (Step 3), degradation cost (Step 4) |
 | `homebattery/metrics.py` | bill, savings, self-consumption, MAE, RMSE | new metrics |
 | `tests/` | simulator tests | a test for each new function |
-| `scripts/data_prep/` | how `data-v1` was built from `data/raw/` | |
+| `scripts/data_prep/` | how `data-v2` was built from `data/raw/` | |
 
 Interfaces: a **controller** is `f(t, soc, data) -> u` (battery power in kW; + charge, − discharge), and a
 **forecaster** is `f(series, t, horizon=24) -> next 24 values`. Keep exploration notebooks in `notebooks/` and
