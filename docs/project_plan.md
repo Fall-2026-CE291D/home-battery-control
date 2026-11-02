@@ -77,9 +77,20 @@ import price, $9 with no selling). Use two consistent pairs instead:
 
 | Case | Buy | Sell | Question |
 |---|---|---|---|
-| A. Flex, symmetric | Flex + transmission | same Flex price (`p_exp = p`) | hourly prices with selling allowed |
+| A. Flex, NBT-scaled (main) | Flex + transmission | Flex price × NBT/E-ELEC ratio for the season and time-of-use period | hourly prices with selling allowed |
 | B. Today's solar tariff | E-ELEC time-of-use | NBT export credit (`data.price_export()`) | a real solar home today; NBT requires E-ELEC |
 
-The mixed pair (Flex buy + NBT sell) is kept only as a sensitivity. Case B needs E-ELEC time-of-use prices on the
-2018 calendar (from the E-ELEC tariff sheet) and is also the "fixed time-of-use rate vs Flex" extra above.
+Case A ratios (mean NBT credit / mean E-ELEC price, 2018 calendar, local time):
+
+| Season | Peak (4-9 PM) | Part-peak (3-4 PM, 9 PM-12 AM) | Off-peak |
+|---|---|---|---|
+| Summer (Jun-Sep) | 0.74 | 0.48 | 0.20 |
+| Winter (Oct-May) | 0.24 | 0.24 | 0.22 |
+
+This keeps the hourly variation of Flex and the NBT pattern (selling is worth much less than buying, except on
+summer evenings), and selling never pays more than buying. Over the year NBT pays 30% of E-ELEC on average, 13% in
+the hours when surplus solar is actually exported. Sensitivities: a constant ratio (Flex × 0.30) and the mixed pair
+(Flex buy + NBT sell). Case B needs E-ELEC time-of-use prices on the 2018 calendar (from the E-ELEC tariff sheet,
+June 2026 rates) and is also the "fixed time-of-use rate vs Flex" extra above. Even under B, NBT pays more than
+E-ELEC in 216 hours a year (mostly August-September evenings).
 
