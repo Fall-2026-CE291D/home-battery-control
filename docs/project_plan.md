@@ -12,8 +12,11 @@ from surplus solar or the grid; selling to the grid is not allowed (surplus sola
 |---|---|---|---|
 | **1** ML load forecasting + MPC | Does MPC with ML forecasts beat simple rules, and how close is it to the best possible? | Random forest (main) and XGBoost (comparison) load forecasts; MPC (24 h LP, apply first hour); compare with no battery, rule-based, "tomorrow = today" forecast, perfect-foresight LP | D1, D2, D4 |
 | **2** Weather-informed forecasting | When does forecast quality matter for cost? | Add weather forecasts and a solar forecast; forecast error vs cost; ablation over input groups; sizing (solar 3/5/8 kW × battery 5/10/15 kWh) | D1-D4 |
-| **3** Reinforcement learning | Can a learned controller match MPC? | Simulator as RL environment (reward: −cost); PPO or DQN trained on 30 homes, tested on held-out homes/periods; compare cost and run time with MPC | D1-D4 |
-| **4** Battery degradation | How does wear cost change the strategy? | Add κ·Σ(c+d) to the objective at several κ; compare cycling and net savings | D1-D4 |
+| **3** Reinforcement learning | Can a learned controller match MPC? | Simulator as RL environment (reward: −cost); PPO or DQN trained on 30 homes, tested on held-out homes/periods; compare with MPC given the same forecasts: cost (vs perfect foresight), results by season, robustness to forecast error (added noise), training and decision time, amount of training data | D1-D4 |
+| **4** Battery degradation *(optional)* | How does wear cost change the strategy? | Add κ·Σ(c+d) to the objective at several κ; compare cycling and net savings | D1-D4 |
+
+**Scope (after proposal feedback):** Steps 1-3 are the core; Step 4 is optional, so the MPC vs RL comparison in
+Step 3 gets enough depth.
 
 Steps 1-2 use one representative home. D1 load, D2 actual weather and solar, D3 weather forecasts, D4 Flex price
 (see [`data/README.md`](../data/README.md)).
@@ -41,5 +44,17 @@ Baseline case; change them in code when you vary sizes in Step 2.
 
 ## Optional extras
 
-Selling surplus solar to the grid · all 30 homes for Steps 1-2 · fixed time-of-use rate (E-ELEC) vs Flex ·
+all 30 homes for Steps 1-2 · fixed time-of-use rate (E-ELEC) vs Flex ·
 real-home check with Green Button data and `data/recent_2024_2026/` · 2-day-ahead planning (`fc2_*`).
+
+### Extension: export credits (Net Billing Tariff)
+
+Under California's Net Billing Tariff, exports earn an hourly credit: small at midday, higher on late-summer
+evenings. If time allows, allow exports:
+
+- Split grid flow into import G⁺(t) ≥ 0 and export G⁻(t) ≥ 0 with L + c − S − d = G⁺ − G⁻.
+- Objective: min Σ [p(t)·G⁺(t) − p_exp(t)·G⁻(t)]; still an LP. p_exp = 0 recovers the no-export baseline.
+- Do not export grid-charged energy (e.g. G⁻ ≤ S + d and no grid charging for export), to avoid buy-and-resell.
+- Data needed: hourly PG&E NBT export rates; check how they apply to Flex pilot customers.
+- Tip: write the simulator and LPs with G⁺ / G⁻ from the start so this is a parameter change.
+
