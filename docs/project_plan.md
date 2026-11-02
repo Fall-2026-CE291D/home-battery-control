@@ -50,6 +50,11 @@ real-home check with Green Button data and `data/recent_2024_2026/` · 2-day-ahe
 
 ### Extension: export credits (Net Billing Tariff)
 
+**Status: later step, after Steps 1-3 (not for the midterm).** The data and simulator support are already in
+`main` (merged early to avoid conflicts) but are off by default (`export=False`); whether to run this analysis is
+still to be decided as a team. Question it would answer: does smarter control (MPC vs rule-based) matter more
+when exports are allowed?
+
 Under California's Net Billing Tariff, exports earn an hourly credit: small at midday, higher on late-summer
 evenings. If time allows, allow exports:
 

@@ -25,7 +25,7 @@ The household load (NREL) is simulated with actual 2018 weather, so everything i
 | `weather_forecast_2018_synthetic.csv` | `fc1_*` / `fc2_*` forecasts made 1 / 2 days ahead; `fc1_pv_est_kwh_per_kw` = forecast solar |
 | `price_pge_flex_on_2018_calendar.csv` | **`flex_price_usd_kwh`** = hourly price; `source_hour_pst` = original date |
 | `price_caiso_on_2018_calendar.csv` | wholesale price, comparison only |
-| `price_pge_export_on_2018_calendar.csv` | **`export_price_usd_kwh`** = credit for exported solar (Net Billing Tariff, 2026 price sheet; export extension only) |
+| `price_pge_export_on_2018_calendar.csv` | **`export_price_usd_kwh`** = credit for exported solar (Net Billing Tariff, 2026 price sheet; export extension only, a later step after Steps 1-3) |
 
 `homebattery.data.scenario(bldg_id, pv_kw)` already combines these into hourly load `L`, solar `S` and price `p`.
 
