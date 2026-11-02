@@ -4,7 +4,7 @@ import pytest
 
 from homebattery.simulator import Battery, simulate, no_battery
 from homebattery import metrics
-from homebattery.controllers import rule_based
+from homebattery.controllers import rule_based, perfect_foresight
 
 
 def toy(hours=48):
@@ -39,6 +39,15 @@ def test_export_credits_surplus_and_blocks_grid_charging():
     assert (sim["c"] <= np.maximum(data["S"] - data["L"], 0) + 1e-9).all()   # charged from surplus solar only
     assert np.allclose(sim["cost"], data["p"] * sim["G"] - 0.05 * sim["E"])
     assert metrics.bill(no_battery(data)) < metrics.bill(no_battery(toy()))  # selling lowers the bill
+
+
+def test_perfect_foresight_is_best_and_ends_at_start_soc():
+    data, b = toy(), Battery(soc0_kwh=0.0)    # start empty so the rule cannot win by draining the initial charge
+    sim = simulate(perfect_foresight(data, b), data, b)
+    assert metrics.bill(sim) <= metrics.bill(simulate(rule_based, data, b)) + 1e-6
+    assert sim.attrs["final_soc"] == pytest.approx(b.soc0_kwh, abs=1e-4)
+    data["p_exp"] = 0.05                                               # also solves with selling
+    assert metrics.bill(simulate(perfect_foresight(data, b), data, b)) < metrics.bill(sim)
 
 
 def test_real_data_smoke():
