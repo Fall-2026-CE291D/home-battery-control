@@ -1,4 +1,4 @@
-# data and outputs (data live in the data-v1 release)
+# data and outputs (data live in the data-v2 release)
 data/*
 !data/README.md
 results/
