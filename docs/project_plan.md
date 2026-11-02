@@ -67,3 +67,19 @@ evenings. If time allows, allow exports:
   and charges the battery from surplus solar only. LPs (MPC, perfect foresight): write them with G⁺ / G⁻ from the
   start so this is a parameter change.
 
+**Which prices to pair (decided 2026-11-02).** Do not pair the Flex price with the NBT export credit as the main
+case. The Flex price is a marginal price (mean about $0.11/kWh with transmission; the fixed subscription charge is
+left out because the battery cannot change it), while NBT credits (mean about $0.10, up to $1.19) are designed
+against full retail rates such as E-ELEC ($0.28-0.55/kWh). Mixed, exports beat imports in 655 hours a year (mostly
+June-September, 4-10 PM), which no real tariff does; that alone makes up about 70% of the extra room for smarter
+control with selling (median over 30 homes, 5 kW / 10 kWh: $341 per year mixed, $99 if exports are capped at the
+import price, $9 with no selling). Use two consistent pairs instead:
+
+| Case | Buy | Sell | Question |
+|---|---|---|---|
+| A. Flex, symmetric | Flex + transmission | same Flex price (`p_exp = p`) | hourly prices with selling allowed |
+| B. Today's solar tariff | E-ELEC time-of-use | NBT export credit (`data.price_export()`) | a real solar home today; NBT requires E-ELEC |
+
+The mixed pair (Flex buy + NBT sell) is kept only as a sensitivity. Case B needs E-ELEC time-of-use prices on the
+2018 calendar (from the E-ELEC tariff sheet) and is also the "fixed time-of-use rate vs Flex" extra above.
+
