@@ -8,3 +8,4 @@ cvxpy>=1.4
 gymnasium>=0.29
 stable-baselines3>=2.3
 pytest>=8.0
+pypdf>=4.0

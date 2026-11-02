@@ -39,6 +39,11 @@ def price_flex() -> pd.Series:
     return _read("price_pge_flex_on_2018_calendar.csv")["flex_price_usd_kwh"]
 
 
+def price_export() -> pd.Series:
+    """Hourly export credit ($/kWh) under the Net Billing Tariff on the 2018 calendar (export extension)."""
+    return _read("price_pge_export_on_2018_calendar.csv")["export_price_usd_kwh"]
+
+
 # Transmission charge on E-ELEC (transmission + adjustments, $/kWh). PG&E adds it to the
 # Flex price on bills but leaves it out of the published price. Source: E-ELEC tariff, Mar 2026.
 TRANSMISSION_USD_KWH = 0.04638 + 0.00453

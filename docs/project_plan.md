@@ -56,6 +56,7 @@ evenings. If time allows, allow exports:
 - Split grid flow into import G⁺(t) ≥ 0 and export G⁻(t) ≥ 0 with L + c − S − d = G⁺ − G⁻.
 - Objective: min Σ [p(t)·G⁺(t) − p_exp(t)·G⁻(t)]; still an LP. p_exp = 0 recovers the no-export baseline.
 - Do not export grid-charged energy (e.g. G⁻ ≤ S + d and no grid charging for export), to avoid buy-and-resell.
-- Data needed: hourly PG&E NBT export rates; check how they apply to Flex pilot customers.
+- Data: `data.price_export()` (PG&E 2026 export credit price sheet on the 2018 calendar; mean about
+  $0.10/kWh, up to $1.19 on August-September evenings). How the Flex pilot pays exports is not published.
 - Tip: write the simulator and LPs with G⁺ / G⁻ from the start so this is a parameter change.
 
