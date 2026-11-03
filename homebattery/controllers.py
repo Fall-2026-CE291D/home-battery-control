@@ -86,12 +86,14 @@ def perfect_foresight(data, battery):
     return follow(target, battery)
 
 
-def mpc(battery, load_forecast=None, solar_forecast=None, horizon=24, correct=True):
+def mpc(battery, load_forecast=None, solar_forecast=None, horizon=24, correct=True, prices_known_from=16):
     """Model predictive control: every hour, plan the next `horizon` hours as an LP and apply the first hour.
 
     load_forecast / solar_forecast: arrays of shape (hours, horizon); row t = forecast made at hour t for hours
     t .. t+horizon-1 (see forecasting.forecast_matrix). None = actual values (perfect forecasts).
-    Prices (and export credits) are known day-ahead, so the actual values are used. Each plan must end at the
+    Prices are known day-ahead: PG&E posts tomorrow's Flex prices at 4 PM (prices_known_from=16). Before that
+    hour, tomorrow's hours in the plan use today's price at the same hour; None = all prices known. Export
+    credits are a fixed tariff, so the actual values are used. Each plan must end at the
     battery's starting SoC, so the controller cannot gain by emptying the battery at the end of every horizon.
     correct=True: within the hour, the battery also covers the forecast error of the current hour (actual minus
     forecast surplus), like a home inverter holding grid import at the planned level. The rule-based controller
@@ -111,7 +113,12 @@ def mpc(battery, load_forecast=None, solar_forecast=None, horizon=24, correct=Tr
         L = window(data["L"], t) if load_forecast is None else load_forecast[t]
         S = window(data["S"], t) if solar_forecast is None else solar_forecast[t]
         p_exp = window(data["p_exp"], t) if export else None
-        target = lp.solve(L, S, window(data["p"], t), soc, battery.soc0_kwh, p_exp)
+        p = window(data["p"], t)
+        hour = data.index[t].hour
+        if prices_known_from is not None and hour < prices_known_from:
+            tomorrow = np.arange(horizon) >= 24 - hour                # plan hours past midnight
+            p = np.where(tomorrow, window(data["p"], max(t - 24, 0)), p)
+        target = lp.solve(L, S, p, soc, battery.soc0_kwh, p_exp)
         delta = target[1] - soc
         u = delta / battery.eta if delta > 0 else delta * battery.eta
         if correct:
