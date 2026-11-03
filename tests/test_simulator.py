@@ -62,6 +62,20 @@ def test_mpc_runs_and_is_close_to_perfect_foresight_with_actual_values():
     simulate(mpc(b, Lf, Sf), data, b)                                  # also runs with selling
 
 
+def test_mpc_does_not_see_prices_before_4pm(monkeypatch):
+    from homebattery import controllers
+    planned = []
+    solve = controllers.BatteryLP.solve
+    monkeypatch.setattr(controllers.BatteryLP, "solve",
+                        lambda self, L, S, p, *a: planned.append(np.array(p)) or solve(self, L, S, p, *a))
+    data, b = toy(72), Battery()
+    data.iloc[48:, data.columns.get_loc("p")] = 9.0                     # day 3 prices, posted at 4 PM on day 2
+    mpc(b)(39, 5.0, data)                                               # 3 PM: not posted yet
+    mpc(b)(40, 5.0, data)                                               # 4 PM: posted
+    mpc(b, prices_known_from=None)(39, 5.0, data)                       # all prices known
+    assert planned[0].max() < 9.0 and planned[1].max() == 9.0 and planned[2].max() == 9.0
+
+
 def test_ml_features_use_only_past_load():
     from homebattery.forecasting import _features, FEATURES
     idx = pd.date_range("2018-01-01", periods=400, freq="h")

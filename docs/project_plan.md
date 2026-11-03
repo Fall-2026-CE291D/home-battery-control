@@ -41,6 +41,7 @@ Baseline case; change them in code when you vary sizes in Step 2.
 | Time step / MPC horizon | 1 hour / 24 hours | |
 | Selling to the grid | not allowed (surplus solar is curtailed); extension: `export=True` | `data.scenario(..., export=False)` |
 | Price | Flex + transmission $0.051/kWh | `data.scenario(..., transmission=0.051)` |
+| Price information | tomorrow's prices known from 4 PM (PG&E posts them then); before that, MPC uses today's price at the same hour | `mpc(..., prices_known_from=16)` |
 | End-of-horizon rule | final SoC = starting SoC (add this to the MPC and perfect-foresight LPs) | |
 
 ## Optional extras
