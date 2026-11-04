@@ -5,6 +5,7 @@ scipy>=1.11
 scikit-learn>=1.4
 xgboost>=2.0
 cvxpy>=1.4
+highspy>=1.7
 gymnasium>=0.29
 stable-baselines3>=2.3
 pytest>=8.0
