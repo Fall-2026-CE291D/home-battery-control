@@ -88,6 +88,17 @@ def test_ml_features_use_only_past_load():
     pd.testing.assert_frame_equal(before, after)                       # forecasts made at t cannot see it
 
 
+def test_pooled_forecast_scales_to_the_home():
+    from homebattery.forecasting import pooled_forecast_matrix
+    idx = pd.date_range("2018-01-01", periods=24 * 60, freq="h")
+    shape = 1 + 0.5 * np.sin(2 * np.pi * idx.hour / 24)
+    others = [pd.Series(k * shape, index=idx) for k in (1.0, 2.0)]
+    M = pooled_forecast_matrix(pd.Series(5.0 * shape, index=idx), others)   # a home 5x larger than any seen
+    assert M.shape == (len(idx), 24)
+    truth = np.array([5.0 * shape[min(t + k, len(idx) - 1)] for t in range(168, len(idx)) for k in range(24)])
+    assert np.mean(np.abs(M[168:].ravel() - truth)) < 0.05 * truth.mean()
+
+
 def test_real_data_smoke():
     data_mod = pytest.importorskip("homebattery.data")
     try:

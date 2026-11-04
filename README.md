@@ -53,7 +53,7 @@ print(metrics.bill(base), metrics.bill(run), metrics.savings(run, base))
 |---|---|---|
 | `homebattery/data.py` | Load a home's load, weather, forecasts and prices; `scenario(bldg_id, pv_kw)` | new data loaders |
 | `homebattery/simulator.py` | Battery model, hourly simulation, bill (no selling by default; surplus solar is curtailed) | |
-| `homebattery/forecasting.py` | `persistence` ("tomorrow = today"), `forecast_matrix`, random forest / XGBoost load forecasts (`ml_forecast_matrix`, `test_mae`) | weather features, solar forecast (Step 2) |
+| `homebattery/forecasting.py` | `persistence` ("tomorrow = today"), `forecast_matrix`, random forest / XGBoost load forecasts per home (`ml_forecast_matrix`, `test_mae`) or pooled over the other homes (`pooled_forecast_matrix`) | weather features, solar forecast (Step 2) |
 | `homebattery/controllers.py` | `rule_based`, `BatteryLP` / `plan` (battery LP), `perfect_foresight`, `mpc` | RL policy (Step 3), degradation cost (Step 4) |
 | `homebattery/metrics.py` | bill, savings, self-consumption, MAE, RMSE | new metrics |
 | `tests/` | simulator tests | a test for each new function |
