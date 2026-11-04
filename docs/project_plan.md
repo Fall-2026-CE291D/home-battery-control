@@ -39,7 +39,7 @@ Baseline case; change them in code when you vary sizes in Step 2.
 | Efficiency | 0.9 each way (charging and discharging) | `Battery(eta=0.9)` |
 | Starting state of charge | 5 kWh | `Battery(soc0_kwh=5)` |
 | Time step / MPC horizon | 1 hour / 24 hours | |
-| Selling to the grid | not allowed (surplus solar is curtailed); extension: `export=True` | `data.scenario(..., export=False)` |
+| Selling to the grid | not allowed (surplus solar is curtailed); extension: case A (`export="scaled"`) | `data.scenario(..., export=False)` |
 | Price | Flex + transmission $0.051/kWh | `data.scenario(..., transmission=0.051)` |
 | End-of-horizon rule | final SoC = starting SoC (add this to the MPC and perfect-foresight LPs) | |
 
@@ -63,8 +63,8 @@ evenings. If time allows, allow exports:
 - Do not export grid-charged energy (e.g. G⁻ ≤ S + d and no grid charging for export), to avoid buy-and-resell.
 - Data: `data.price_export()` (PG&E 2026 export credit price sheet on the 2018 calendar; mean about
   $0.10/kWh, up to $1.19 on August-September evenings). How the Flex pilot pays exports is not published.
-- Simulator: done. `data.scenario(..., export=True)` adds `p_exp`; the simulator then exports surplus (column `E`)
-  and charges the battery from surplus solar only. LPs (MPC, perfect foresight): write them with G⁺ / G⁻ from the
+- Simulator: done. `data.scenario(..., export="scaled")` (case A below) adds `p_exp`; the simulator then exports
+  surplus (column `E`) and charges the battery from surplus solar only. LPs (MPC, perfect foresight): write them with G⁺ / G⁻ from the
   start so this is a parameter change.
 
 **Which prices to pair (decided 2026-11-02).** Do not pair the Flex price with the NBT export credit as the main
@@ -73,14 +73,26 @@ left out because the battery cannot change it), while NBT credits (mean about $0
 against full retail rates such as E-ELEC ($0.28-0.55/kWh). Mixed, exports beat imports in 655 hours a year (mostly
 June-September, 4-10 PM), which no real tariff does; that alone makes up about 70% of the extra room for smarter
 control with selling (median over 30 homes, 5 kW / 10 kWh: $341 per year mixed, $99 if exports are capped at the
-import price, $9 with no selling). Use two consistent pairs instead:
+import price, $9 with no selling).
 
-| Case | Buy | Sell | Question |
-|---|---|---|---|
-| A. Flex, NBT-scaled (main) | Flex + transmission | Flex price × NBT/E-ELEC ratio for the season and time-of-use period | hourly prices with selling allowed |
-| B. Today's solar tariff | E-ELEC time-of-use | NBT export credit (`data.price_export()`) | a real solar home today; NBT requires E-ELEC |
+Only two pairings exist in reality today, and neither has both hourly prices and selling:
 
-Case A ratios (mean NBT credit / mean E-ELEC price, 2018 calendar, local time):
+| Real pairing | Buy | Sell |
+|---|---|---|
+| A home with solar today | E-ELEC time-of-use (fixed by season and period) | NBT export credit |
+| A Flex pilot home | Flex (hourly) | none: the pilot does not accept NEM/NBT solar customers and does not publish an export payment |
+
+Our research question is about hourly prices, and without selling the rule-based controller is already within $9 of
+the best possible (little to compare MPC and RL on). So the main case A is an assumption, hourly prices with
+selling, priced to keep NBT's relation to buying; case B is the real solar tariff of today:
+
+| Case | Buy | Sell | Question | Code |
+|---|---|---|---|---|
+| A. Flex, NBT-scaled (main) | Flex + transmission | buy price × NBT/E-ELEC ratio for the season and time-of-use period | hourly prices with selling allowed | `scenario(..., export="scaled")` |
+| B. Today's solar tariff | E-ELEC time-of-use | NBT export credit (`data.price_export()`) | a real solar home today; NBT requires E-ELEC | `scenario(..., tariff="eelec", export="nbt")` |
+| Mixed (sensitivity only) | Flex + transmission | NBT export credit | | `scenario(..., export="nbt")` |
+
+Case A ratios (mean NBT credit / E-ELEC price, 2018 calendar, local time; `data.export_ratio()`):
 
 | Season | Peak (4-9 PM) | Part-peak (3-4 PM, 9 PM-12 AM) | Off-peak |
 |---|---|---|---|
@@ -90,7 +102,7 @@ Case A ratios (mean NBT credit / mean E-ELEC price, 2018 calendar, local time):
 This keeps the hourly variation of Flex and the NBT pattern (selling is worth much less than buying, except on
 summer evenings), and selling never pays more than buying. Over the year NBT pays 30% of E-ELEC on average, 13% in
 the hours when surplus solar is actually exported. Sensitivities: a constant ratio (Flex × 0.30) and the mixed pair
-(Flex buy + NBT sell). Case B needs E-ELEC time-of-use prices on the 2018 calendar (from the E-ELEC tariff sheet,
-June 2026 rates) and is also the "fixed time-of-use rate vs Flex" extra above. Even under B, NBT pays more than
+(Flex buy + NBT sell). Case B uses E-ELEC time-of-use prices on the 2018 calendar (`data.price_eelec()`, from the
+E-ELEC tariff sheet) and is also the "fixed time-of-use rate vs Flex" extra above. Even under B, NBT pays more than
 E-ELEC in 216 hours a year (mostly August-September evenings).
 
