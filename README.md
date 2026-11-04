@@ -11,6 +11,10 @@ machine-learning forecasts of tomorrow's household load and solar output.
 
 Full plan: [`docs/project_plan.md`](docs/project_plan.md) · data description: [`data/README.md`](data/README.md) · reports: [`docs/reports/`](docs/reports/)
 
+## Where we are (Step 1, Nov 2026)
+
+![Step 1 so far: the tools work; forecast accuracy is the bottleneck](docs/step1_flow.png)
+
 ## 1. Set up (once)
 
 ```bash
