@@ -1,5 +1,6 @@
 """Load the project data (see data/README.md). All frames are indexed by hour_start_pst."""
 from pathlib import Path
+import numpy as np
 import pandas as pd
 
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -49,12 +50,58 @@ def price_export() -> pd.Series:
 TRANSMISSION_USD_KWH = 0.04638 + 0.00453
 
 
+# E-ELEC time-of-use prices ($/kWh, all charges incl. transmission; every day of the week, local clock time).
+# Summer = June-September. Peak 4-9 PM, part-peak 3-4 PM and 9 PM-12 AM, off-peak otherwise.
+# Source: PG&E E-ELEC tariff sheet (docs/project_plan.md). The daily base services charge is left out (no battery
+# can change it).
+EELEC_USD_KWH = {("summer", "peak"): 0.55214, ("summer", "part_peak"): 0.39026, ("summer", "off_peak"): 0.33358,
+                 ("winter", "peak"): 0.32063, ("winter", "part_peak"): 0.29854, ("winter", "off_peak"): 0.28468}
+
+
+def eelec_period(index: pd.DatetimeIndex) -> pd.DataFrame:
+    """E-ELEC season and time-of-use period of each hour (index in PST, periods in local clock time)."""
+    local = index.tz_localize("Etc/GMT+8").tz_convert("America/Los_Angeles")
+    hour = local.hour
+    period = np.where((hour >= 16) & (hour < 21), "peak",
+                      np.where((hour == 15) | (hour >= 21), "part_peak", "off_peak"))
+    season = np.where((local.month >= 6) & (local.month <= 9), "summer", "winter")
+    return pd.DataFrame({"season": season, "period": period}, index=index)
+
+
+def price_eelec() -> pd.Series:
+    """Hourly E-ELEC time-of-use price ($/kWh) on the 2018 calendar (case B: today's solar tariff)."""
+    tou = eelec_period(price_export().index)
+    return pd.Series([EELEC_USD_KWH[k] for k in zip(tou["season"], tou["period"])], index=tou.index,
+                     name="eelec_price_usd_kwh")
+
+
+def export_ratio() -> pd.Series:
+    """Mean NBT export credit / E-ELEC price for each (season, period): what selling is worth relative to buying."""
+    nbt = price_export()
+    tou = eelec_period(nbt.index)
+    mean_credit = nbt.groupby([tou["season"], tou["period"]]).mean()
+    return (mean_credit / [EELEC_USD_KWH[k] for k in mean_credit.index]).rename("ratio")
+
+
 def scenario(bldg_id: int, pv_kw: float = 5.0, transmission: float = TRANSMISSION_USD_KWH,
-             export: bool = False) -> pd.DataFrame:
-    """One home's hourly inputs: load L, solar S (= pv_kw x PV per kW), price p (Flex + transmission).
-    export=True adds p_exp (export credit), which lets the simulator sell surplus solar."""
+             export=False, tariff: str = "flex") -> pd.DataFrame:
+    """One home's hourly inputs: load L, solar S (= pv_kw x PV per kW), price p.
+
+    tariff="flex": p = Flex + transmission (main). tariff="eelec": p = E-ELEC time-of-use (case B).
+    export adds p_exp (export credit), which lets the simulator sell surplus solar (see docs/project_plan.md):
+      False   no selling (default)
+      "scaled" / True   p x NBT/E-ELEC ratio for the hour's season and period (case A with tariff="flex")
+      "nbt"   the NBT credit as published (case B with tariff="eelec"; with Flex it is the mixed pair)
+    """
     S = pv_kw * weather_actual()["om_pv_est_kwh_per_kw"]
-    d = pd.DataFrame({"L": load(bldg_id), "S": S, "p": price_flex() + transmission})
-    if export:
+    p = price_flex() + transmission if tariff == "flex" else price_eelec()
+    d = pd.DataFrame({"L": load(bldg_id), "S": S, "p": p})
+    if export is True or export == "scaled":
+        tou = eelec_period(d.index)
+        ratio = export_ratio()
+        d["p_exp"] = d["p"] * [ratio[k] for k in zip(tou["season"], tou["period"])]
+    elif export == "nbt":
         d["p_exp"] = price_export()
+    elif export:
+        raise ValueError(export)
     return d.dropna()

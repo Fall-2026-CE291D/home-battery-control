@@ -107,3 +107,17 @@ def test_real_data_smoke():
         pytest.skip("data not downloaded")
     d = data_mod.scenario(ids[0], pv_kw=5.0)
     assert len(d) == 8760 and d.notna().all().all()
+
+
+def test_export_price_cases():
+    data_mod = pytest.importorskip("homebattery.data")
+    try:
+        ids = data_mod.home_ids()
+    except FileNotFoundError:
+        pytest.skip("data not downloaded")
+    ratio = data_mod.export_ratio()
+    assert ratio["summer", "peak"] == pytest.approx(0.74, abs=0.005)   # docs/project_plan.md, case A table
+    a = data_mod.scenario(ids[0], export="scaled")                      # case A: Flex, NBT-scaled
+    assert (a["p_exp"] <= a["p"]).all()                                 # selling never pays more than buying
+    b = data_mod.scenario(ids[0], tariff="eelec", export="nbt")         # case B: E-ELEC + NBT
+    assert b["p"].round(5).isin(list(data_mod.EELEC_USD_KWH.values())).all()
