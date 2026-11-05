@@ -13,7 +13,34 @@ Full plan: [`docs/project_plan.md`](docs/project_plan.md) · data description: [
 
 ## Where we are (Step 1, Nov 2026)
 
-![Step 1 so far: the tools work; forecast accuracy is the bottleneck](docs/step1_flow.png)
+![Step 1 so far: forecast errors erase small gains; with selling, MPC beats the rule](docs/step1_flow.png)
+
+### Results so far
+
+Medians over the 30 homes, battery 10 kWh / 5 kW, one simulated year. "Room" = rule-based bill − best possible
+bill (perfect foresight). MPC uses forecasts: pooled random forest for load, "tomorrow = today" for solar.
+
+| Case | Room ($/yr) | MPC saves vs. rule ($/yr) | Homes where MPC wins |
+|---|---|---|---|
+| 5 kW solar, no selling (default) | 9 | −23 | 2 / 30 |
+| 3 kW solar, no selling | 34 | −2 | 14 / 30 |
+| 5 kW solar, selling (case A) | 63 | +37 | 30 / 30 |
+
+- **Little room without selling.** 5 kW of solar covers most of a home's yearly use, so the simple rule is already
+  within $9 of the best possible.
+- **MPC itself works.** With actual load and solar it gets 90-98% of the room in every case.
+- **Forecast errors erase small gains.** Without selling, MPC with forecasts loses to the rule; about half of the
+  loss comes from the solar forecast (Step 2 target).
+- **Pooled load forecast is best.** Trained on the other homes: error 14% below "tomorrow = today" (per-home
+  models: 8%), and it works for a new home with no history.
+- **With selling, smarter control pays.** MPC beats the rule in every home, keeping about two thirds of the room.
+
+Caveats: loads are simulated (NREL ResStock); selling at Flex × NBT/E-ELEC ratio is our assumption (no real tariff
+has hourly prices with selling, see [`docs/project_plan.md`](docs/project_plan.md)); the rule ignores prices, so
+with selling a price-aware rule would be a fairer baseline.
+
+Reproduce: `scripts/headroom_grid.py` (room by size, 1 min), `scripts/forecast_global_vs_local.py` (forecast
+accuracy, 1 h), `scripts/mpc_grid.py` (MPC bills, 40 min); one home: `scripts/mpc_forecast_bills.py`.
 
 ## 1. Set up (once)
 
