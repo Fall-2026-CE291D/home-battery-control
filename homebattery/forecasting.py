@@ -78,6 +78,24 @@ def ml_forecast_matrix(load: pd.Series, kind: str = "rf", horizon: int = 24, n_b
     return np.clip(out, 0, None).reshape(len(load), horizon)
 
 
+def _solar_features(actual: pd.Series, fc1_pv: pd.Series, fc1_cloud: pd.Series, horizon=24):
+    act, pv, cloud = actual.to_numpy(dtype=float), fc1_pv.to_numpy(dtype=float), fc1_cloud.to_numpy(dtype=float)
+    T = len(act)
+    t = np.repeat(np.arange(T), horizon)
+    k = np.tile(np.arange(horizon), T)
+    j = np.minimum(t + k, T - 1)
+    at = lambda arr, idx: arr[np.clip(idx, 0, T - 1)]
+
+    return pd.DataFrame({
+        "origin": t, "lead": k, "hour": actual.index[j].hour, "month": actual.index[j].month, 
+        "fc1_pv": at(pv, j ), #forecasted solar at target hour
+        "fc1_cloud": at(cloud, j), #forecasted cloud cover at target hour
+        "yesterday": at(act, j - 24), #actual solar at same hour yesterday
+        "mean_3d": np.mean([at(act, j - 24), at(act, j - 48), at(act, j - 72)], axis=0), #mean actual solar at same hour over last 3 days
+        "target": at(act, j), #actual solar at target hour
+    })
+
+
 # ---- Pooled forecasts for an unseen home ----
 # One model trained on the other homes only, so it works for a newly installed home with no training history.
 # Homes differ in size, so every load feature and target is divided by that home's Jan-Aug mean load (its scale)
@@ -112,3 +130,4 @@ def test_mae(load: pd.Series, kind: str = "rf", horizon: int = 24) -> float:
     train, test = (F["origin"] >= 168) & (month <= 8), month >= 11
     model = make_model(kind).fit(F.loc[train, FEATURES], F.loc[train, "target"])
     return float(np.mean(np.abs(model.predict(F.loc[test, FEATURES]) - F.loc[test, "target"])))
+
