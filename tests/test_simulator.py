@@ -121,3 +121,19 @@ def test_export_price_cases():
     assert (a["p_exp"] <= a["p"]).all()                                 # selling never pays more than buying
     b = data_mod.scenario(ids[0], tariff="eelec", export="nbt")         # case B: E-ELEC + NBT
     assert b["p"].round(5).isin(list(data_mod.EELEC_USD_KWH.values())).all()
+
+
+def test_solar_features_use_only_past_data():
+    from homebattery.forecasting import _solar_features, SOLAR_FEATURES
+    idx = pd.date_range("2018-01-01", periods=400, freq="h")
+    rng = np.random.default_rng(0)
+    actual = pd.Series(rng.random(400), index=idx)
+    fc1_pv = pd.Series(rng.random(400), index=idx)
+    fc1_cloud = pd.Series(rng.random(400) * 100, index=idx)
+    t = 300
+
+    before = _solar_features(actual, fc1_pv, fc1_cloud).query("origin == @t")[SOLAR_FEATURES]
+    changed = actual.copy()
+    changed.iloc[t:] += 10.0                                           # change the actual solar from hour t
+    after = _solar_features(changed, fc1_pv, fc1_cloud).query("origin == @t")[SOLAR_FEATURES]
+    pd.testing.assert_frame_equal(before, after)                       # forecasts made at t cannot see it

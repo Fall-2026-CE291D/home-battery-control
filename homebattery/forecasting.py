@@ -95,6 +95,20 @@ def _solar_features(actual: pd.Series, fc1_pv: pd.Series, fc1_cloud: pd.Series, 
         "target": at(act, j), #actual solar at target hour
     })
 
+SOLAR_FEATURES = ["lead", "month", "hour", "fc1_pv", "fc1_cloud", "yesterday", "mean_3d"]
+
+def solar_forecast_matrix(actual, fc1_pv, fc1_cloud, kind="rf", horizon=24, n_blocks=6):
+    """Out-of-sample solar forecasts (per kW of panels) for the whole year, shape (hours, horizon), for mpc()."""
+    F = _solar_features(actual, fc1_pv, fc1_cloud, horizon)
+    usable = F["origin"] >=72   #3 days of history needed for the mean_3d feature
+    block = (pd.Series(actual.index.month[F["origin"]]) - 1) * n_blocks // 12
+    out = np.empty(len(F))
+    for b in range(n_blocks):
+        train, pred = usable & (block !=b), block == b
+        model = make_model(kind).fit(F.loc[train, SOLAR_FEATURES], F.loc[train, "target"])
+        out[pred.to_numpy()] = model.predict(F.loc[pred, SOLAR_FEATURES])
+    return np.clip(out, 0, None).reshape(len(actual), horizon)
+
 
 # ---- Pooled forecasts for an unseen home ----
 # One model trained on the other homes only, so it works for a newly installed home with no training history.
