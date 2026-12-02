@@ -86,14 +86,30 @@ def perfect_foresight(data, battery):
     return follow(target, battery)
 
 
+def window(x, t, horizon=24):
+    """x[t : t+horizon], repeating the last hour near the end of the year."""
+    return np.asarray(x)[np.minimum(np.arange(t, t + horizon), len(x) - 1)]
+
+
+def known_prices(x, index, t, horizon=24, known_from=16):
+    """Prices for hours t .. t+horizon-1 as known at hour t. PG&E posts tomorrow's Flex prices at 4 PM
+    (known_from=16); before that, tomorrow's hours use today's price at the same hour. known_from=None: all known."""
+    p = window(x, t, horizon)
+    hour = index[t].hour
+    if known_from is not None and hour < known_from:
+        tomorrow = np.arange(horizon) >= 24 - hour                   # plan hours past midnight
+        p = np.where(tomorrow, window(x, max(t - 24, 0), horizon), p)
+    return p
+
+
 def mpc(battery, load_forecast=None, solar_forecast=None, horizon=24, correct=True, prices_known_from=16):
     """Model predictive control: every hour, plan the next `horizon` hours as an LP and apply the first hour.
 
     load_forecast / solar_forecast: arrays of shape (hours, horizon); row t = forecast made at hour t for hours
     t .. t+horizon-1 (see forecasting.forecast_matrix). None = actual values (perfect forecasts).
-    Prices are known day-ahead: PG&E posts tomorrow's Flex prices at 4 PM (prices_known_from=16). Before that
-    hour, tomorrow's hours in the plan use today's price at the same hour; None = all prices known. Export
-    credits are a fixed tariff, so the actual values are used. Each plan must end at the
+    Prices: see known_prices (tomorrow's Flex prices from 4 PM). Export credits that follow the Flex price
+    (data.attrs["export"] == "scaled", case A) are known at the same time; the NBT credit is a published table, so
+    its actual values are used. Each plan must end at the
     battery's starting SoC, so the controller cannot gain by emptying the battery at the end of every horizon.
     correct=True: within the hour, the battery also covers the forecast error of the current hour (actual minus
     forecast surplus), like a home inverter holding grid import at the planned level. The rule-based controller
@@ -101,23 +117,18 @@ def mpc(battery, load_forecast=None, solar_forecast=None, horizon=24, correct=Tr
     """
     lp = None
 
-    def window(x, t):
-        idx = np.minimum(np.arange(t, t + horizon), len(x) - 1)   # repeat the last hour near the end of the year
-        return np.asarray(x)[idx]
-
     def controller(t, soc, data):
         nonlocal lp
         export = "p_exp" in data
         if lp is None:
             lp = BatteryLP(horizon, battery, export=export)
-        L = window(data["L"], t) if load_forecast is None else load_forecast[t]
-        S = window(data["S"], t) if solar_forecast is None else solar_forecast[t]
-        p_exp = window(data["p_exp"], t) if export else None
-        p = window(data["p"], t)
-        hour = data.index[t].hour
-        if prices_known_from is not None and hour < prices_known_from:
-            tomorrow = np.arange(horizon) >= 24 - hour                # plan hours past midnight
-            p = np.where(tomorrow, window(data["p"], max(t - 24, 0)), p)
+        L = window(data["L"], t, horizon) if load_forecast is None else load_forecast[t]
+        S = window(data["S"], t, horizon) if solar_forecast is None else solar_forecast[t]
+        p = known_prices(data["p"], data.index, t, horizon, prices_known_from)
+        p_exp = None
+        if export:
+            follows_flex = data.attrs.get("export") == "scaled"
+            p_exp = known_prices(data["p_exp"], data.index, t, horizon, prices_known_from if follows_flex else None)
         target = lp.solve(L, S, p, soc, battery.soc0_kwh, p_exp)
         delta = target[1] - soc
         u = delta / battery.eta if delta > 0 else delta * battery.eta

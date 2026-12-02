@@ -137,3 +137,20 @@ def test_solar_features_use_only_past_data():
     changed.iloc[t:] += 10.0                                           # change the actual solar from hour t
     after = _solar_features(changed, fc1_pv, fc1_cloud).query("origin == @t")[SOLAR_FEATURES]
     pd.testing.assert_frame_equal(before, after)                       # forecasts made at t cannot see it
+
+def test_rl_env_bill_matches_simulator():
+    rl_env = pytest.importorskip("homebattery.rl_env")
+    from homebattery import data as data_mod
+    try:
+        home = data_mod.home_ids()[0]
+        y = rl_env.HomeYear(home)                                        # case A, pooled load forecast
+    except FileNotFoundError:
+        pytest.skip("data or results/forecasts/ (scripts/mpc_grid.py) not available")
+    for levels in (None, 11):
+        env = rl_env.BatteryEnv([y], evaluate=True, levels=levels)
+        idle = (lambda obs: 5) if levels else (lambda obs: np.zeros(1))  # planned power 0 kW
+        rl_bill = rl_env.year_bill(idle, env, 0)
+        # same thing in the simulator: the battery only covers the forecast error of each hour
+        ctrl = lambda t, soc, d: (y.S[t] - y.L[t]) - (y.Sf[t, 0] - y.Lf[t, 0])
+        assert rl_bill == pytest.approx(metrics.bill(simulate(ctrl, y.d, Battery())), rel=1e-9)
+        assert env.observation_space.shape == (104,)
