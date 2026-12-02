@@ -10,7 +10,7 @@ controller; trained from an idle-battery reference, PPO and DQN still lost to th
 
 Output: results/rl/<algo>_5kW-A.zip (+ normalization stats), results/rl/<algo>_test_bills.csv and the
 training curve results/rl/<algo>_monitor_<i>.monitor.csv (bill of each 168 h training episode).
-Run from the repository root:  python scripts/train_rl.py ppo|dqn [timesteps]   (default 1,000,000)
+Run from the repository root:  python scripts/train_rl.py ppo|dqn [timesteps]   (default 3,000,000)
 """
 from pathlib import Path
 import sys
@@ -28,21 +28,23 @@ from homebattery.rl_env import BatteryEnv, HomeYear, year_bill  # noqa: E402
 CASE = dict(pv_kw=5.0, export="scaled", tariff="flex")
 OUT = ROOT / "results" / "rl"
 N_ENVS = 8
-LEVELS = {"ppo": None, "dqn": 11}
+LEVELS = {"ppo": None, "dqn": 5}                     # DQN: -2, -1, 0, +1, +2 kW around the rule
 RELATIVE = True
+ACTION_KW = 2.0                                      # deviations from the rule of up to 2 kW
 
 
 def make_model(algo, env):
     if algo == "ppo":
-        return PPO("MlpPolicy", env, gamma=0.99, n_steps=1024, batch_size=256, learning_rate=3e-4, seed=0,
-                   policy_kwargs=dict(log_std_init=-1.0))   # start with std 0.37 x 5 kW, not 1 x 5 kW
-    return DQN("MlpPolicy", env, gamma=0.99, buffer_size=200_000, learning_starts=10_000, batch_size=256,
-               train_freq=4, target_update_interval=10_000, exploration_fraction=0.2, learning_rate=1e-4, seed=0)
+        return PPO("MlpPolicy", env, gamma=0.99, n_steps=2048, batch_size=512, learning_rate=1e-4, seed=0,
+                   policy_kwargs=dict(log_std_init=-1.0))   # exploration noise std 0.37 x 2 kW
+    return DQN("MlpPolicy", env, gamma=0.99, buffer_size=500_000, learning_starts=50_000, batch_size=256,
+               train_freq=4, target_update_interval=5_000, exploration_fraction=0.1, exploration_final_eps=0.02,
+               learning_rate=1e-4, seed=0)
 
 
 if __name__ == "__main__":
     algo = sys.argv[1]
-    steps = int(sys.argv[2]) if len(sys.argv) > 2 else 1_000_000
+    steps = int(sys.argv[2]) if len(sys.argv) > 2 else 3_000_000
     homes = data.home_ids()
     test = homes[::3]
     train = [h for h in homes if h not in test]
@@ -50,7 +52,7 @@ if __name__ == "__main__":
 
     years = [HomeYear(h, **CASE) for h in train]
     env = VecNormalize(DummyVecEnv([lambda i=i: Monitor(BatteryEnv(years, seed=i, levels=LEVELS[algo],
-                                                                   relative_to_rule=RELATIVE),
+                                                                   relative_to_rule=RELATIVE, action_kw=ACTION_KW),
                                                         str(OUT / f"{algo}_monitor_{i}"))
                                     for i in range(N_ENVS)]), gamma=0.99)
     model = make_model(algo, env)
@@ -59,7 +61,7 @@ if __name__ == "__main__":
     env.save(OUT / f"{algo}_5kW-A_vecnormalize.pkl")
 
     test_years = [HomeYear(h, **CASE) for h in test]
-    eval_env = BatteryEnv(test_years, evaluate=True, levels=LEVELS[algo], relative_to_rule=RELATIVE)
+    eval_env = BatteryEnv(test_years, evaluate=True, levels=LEVELS[algo], relative_to_rule=RELATIVE, action_kw=ACTION_KW)
     policy = lambda obs: model.predict(env.normalize_obs(obs), deterministic=True)[0]
     b, rows = simulator.Battery(), []
     for i, (home, y) in enumerate(zip(test, test_years)):

@@ -60,8 +60,10 @@ class BatteryEnv(gym.Env):
     action, else the number of discrete power levels."""
 
     def __init__(self, years, battery=None, episode_hours=168, evaluate=False, seed=None, levels=None,
-                 relative_to_rule=False):
+                 relative_to_rule=False, action_kw=None):
+        """action_kw: power of action +-1 (default: the battery's power); smaller values make finer actions."""
         self.years, self.relative_to_rule = years, relative_to_rule
+        self.action_kw = action_kw
         self.battery = battery or simulator.Battery()
         self.episode_hours, self.evaluate = episode_hours, evaluate
         n = len(self.years[0].obs(0, 0.0, self.battery))
@@ -90,7 +92,7 @@ class BatteryEnv(gym.Env):
     def step(self, action):
         y, t, b = self.y, self.t, self.battery
         level = self.power_levels[int(action)] if self.power_levels is not None else float(np.clip(action[0], -1, 1))
-        u = level * b.power_kw
+        u = level * (self.action_kw or b.power_kw)
         if self.relative_to_rule:
             u += y.Sf[t, 0] - y.Lf[t, 0]                        # action 0 = the rule on the forecast surplus
         u += (y.S[t] - y.L[t]) - (y.Sf[t, 0] - y.Lf[t, 0])     # cover this hour's forecast error, as mpc does
