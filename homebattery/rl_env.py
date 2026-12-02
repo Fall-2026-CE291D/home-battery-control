@@ -7,6 +7,9 @@ MDP (docs/project_plan.md):
   action  battery power in [-1, 1] x power_kw (+ charge, - discharge): continuous (PPO), or one of `levels` evenly
           spaced values (DQN; 11 levels = 1 kW steps). Within the hour the battery also covers the forecast error
           of the current hour, exactly as mpc(correct=True) does, so both get the same information.
+          relative_to_rule=True: the action is added to the forecast surplus (solar - load), so action 0 behaves
+          exactly like the rule-based controller and the agent learns when to deviate from it. Same information,
+          same battery limits; only the reference point of the action changes.
   reward  - (hourly bill), in dollars
   episode training: a random training home, start day and SoC, `episode_hours` long (truncated, not terminated,
           so the agent has no reason to empty the battery at the end). Evaluation: a whole year from soc0.
@@ -56,8 +59,9 @@ class BatteryEnv(gym.Env):
     """`years`: list of HomeYear (built once and shared by parallel environments). `levels`: None = continuous
     action, else the number of discrete power levels."""
 
-    def __init__(self, years, battery=None, episode_hours=168, evaluate=False, seed=None, levels=None):
-        self.years = years
+    def __init__(self, years, battery=None, episode_hours=168, evaluate=False, seed=None, levels=None,
+                 relative_to_rule=False):
+        self.years, self.relative_to_rule = years, relative_to_rule
         self.battery = battery or simulator.Battery()
         self.episode_hours, self.evaluate = episode_hours, evaluate
         n = len(self.years[0].obs(0, 0.0, self.battery))
@@ -87,6 +91,8 @@ class BatteryEnv(gym.Env):
         y, t, b = self.y, self.t, self.battery
         level = self.power_levels[int(action)] if self.power_levels is not None else float(np.clip(action[0], -1, 1))
         u = level * b.power_kw
+        if self.relative_to_rule:
+            u += y.Sf[t, 0] - y.Lf[t, 0]                        # action 0 = the rule on the forecast surplus
         u += (y.S[t] - y.L[t]) - (y.Sf[t, 0] - y.Lf[t, 0])     # cover this hour's forecast error, as mpc does
         if y.export:
             u = min(u, max(y.S[t] - y.L[t], 0.0))               # charge from surplus solar only

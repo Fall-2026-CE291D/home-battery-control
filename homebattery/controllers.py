@@ -13,6 +13,27 @@ def rule_based(t, soc, data):
     return data["S"].iat[t] - data["L"].iat[t]
 
 
+PEAK = (16, 21)   # E-ELEC peak, 4-9 PM local time; the Flex price is usually highest then too
+
+
+def tou_rule(t, soc, data):
+    """Baseline that knows the daily price pattern but uses no forecasts or optimization.
+
+    7 AM-4 PM: charge with surplus solar, never discharge (keep the energy for the peak).
+    4-9 PM peak: cover the shortfall; in hours when selling pays at least the buy price (NBT on late-summer
+    evenings), also sell the stored energy evenly over the remaining peak hours. Otherwise stored energy is worth more
+    for the home's own use, since selling it cheap means buying it back later.
+    Night (9 PM-7 AM): cover the shortfall from the battery.
+    """
+    hour = data.index[t].tz_localize("Etc/GMT+8").tz_convert("America/Los_Angeles").hour   # index is PST
+    net = data["S"].iat[t] - data["L"].iat[t]
+    if 7 <= hour < PEAK[0]:
+        return max(net, 0.0)
+    if PEAK[0] <= hour < PEAK[1] and "p_exp" in data and data["p_exp"].iat[t] >= data["p"].iat[t]:
+        return -max(-net, soc / (PEAK[1] - hour))                  # the simulator caps it at what the battery holds
+    return net
+
+
 class BatteryLP:
     """Cheapest battery schedule over T hours, as an LP. Built once, then re-solved with new numbers (fast for MPC).
 

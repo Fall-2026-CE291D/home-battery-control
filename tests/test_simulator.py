@@ -154,3 +154,15 @@ def test_rl_env_bill_matches_simulator():
         ctrl = lambda t, soc, d: (y.S[t] - y.L[t]) - (y.Sf[t, 0] - y.Lf[t, 0])
         assert rl_bill == pytest.approx(metrics.bill(simulate(ctrl, y.d, Battery())), rel=1e-9)
         assert env.observation_space.shape == (104,)
+
+
+def test_rl_action_zero_relative_to_rule_is_the_rule():
+    rl_env = pytest.importorskip("homebattery.rl_env")
+    from homebattery import data as data_mod
+    try:
+        y = rl_env.HomeYear(data_mod.home_ids()[0])
+    except FileNotFoundError:
+        pytest.skip("data or results/forecasts/ (scripts/mpc_grid.py) not available")
+    env = rl_env.BatteryEnv([y], evaluate=True, relative_to_rule=True)
+    rl_bill = rl_env.year_bill(lambda obs: np.zeros(1), env, 0)
+    assert rl_bill == pytest.approx(metrics.bill(simulate(rule_based, y.d, Battery())), rel=1e-9)
