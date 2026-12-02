@@ -1,3 +1,16 @@
+"""
+Step 2: does a better solar forecast lower the bill? MPC annual bills for all 30 homes with three solar
+forecasts, next to no battery, rule-based and perfect foresight.
+
+Solar forecasts: actual (perfect), persistence ("tomorrow = today"), and a random forest using the day-ahead
+weather forecast (forecasting.solar_forecast_matrix; trained once, since solar per kW is the same for every
+home). Load: pooled random forest trained on the other 29 homes. Battery 10 kWh / 5 kW.
+Cases: 5 kW solar without selling, and 5 kW with selling (case A, Flex x NBT/E-ELEC ratio).
+
+Output: results/solar_grid.csv (one row per home, case and controller) and medians over homes.
+Run from the repository root:  python scripts/solar_grid.py   (about 10 minutes with 5 workers)
+"""
+
 from pathlib import Path
 import sys
 import numpy as np

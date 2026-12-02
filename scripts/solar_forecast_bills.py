@@ -1,11 +1,14 @@
 """
-Annual bill of one home under MPC with pooled RF load forecast , along with RF-based(our), actual and persistence-based  solar forecasts.
+Annual bill of one home under MPC with three solar forecasts: actual (perfect), persistence
+("tomorrow = today"), and our random forest using the day-ahead weather forecast
+(forecasting.solar_forecast_matrix). Next to no battery, rule-based and perfect foresight.
 
-Load forecasts: pooled random forest (one-month cross-fit),
-pooled random forest trained on the other homes only (forecasting.pooled_forecast_matrix).
-Solar: actual, persistence and RF. Prices: actual (known day-ahead). Battery: 10 kWh / 5 kW.
+Load: pooled random forest trained on the other homes only (forecasting.pooled_forecast_matrix).
+The other load forecasts are commented out on purpose, so they can be compared later.
+Prices: tomorrow's prices known from 4 PM (mpc default). Battery: 10 kWh / 5 kW.
+Gap closed = share of the bill gap between persistence and actual solar that the RF forecast closes.
 
-Run from the repository root:  python scripts/solar_forecast_bills.py [bldg_id] [pv_kw]   (about 2 minutes)
+Run from the repository root:  python scripts/solar_forecast_bills.py [bldg_id] [pv_kw]   (about 3 minutes)
 """
 
 from pathlib import Path
