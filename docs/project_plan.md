@@ -31,16 +31,17 @@ Steps 1-2 use one representative home. D1 load, D2 actual weather and solar, D3 
 ### Step 3 MDP (`homebattery/rl_env.py`)
 
 The RL agent gets exactly the information MPC gets, so the comparison is about the controller, not the inputs.
+Status and results so far: [`docs/rl_handoff.md`](rl_handoff.md).
 
 | | Definition |
 |---|---|
 | State | SoC / capacity; hour (sin, cos), weekend, day of year (sin, cos); next 24 h of buy and sell prices as known at that hour (tomorrow's from 4 PM); next 24 h of load forecast (pooled RF, ÷ home's Jan-Aug mean) and solar forecast (÷ panel kW); last hour's load and solar. 104 numbers |
-| Action | battery power in [−1, 1] × 5 kW (+ charge, − discharge); within the hour the battery also covers the current hour's forecast error, as MPC does; the simulator enforces SoC and power limits and, with selling, solar-only charging |
+| Action | battery power (+ charge, − discharge). Current default: a deviation of up to ±2 kW from the rule-based controller (action 0 = the rule); first tried: [−1, 1] × 5 kW with action 0 = idle battery. Continuous (PPO) or 5 levels (DQN). Within the hour the battery also covers the current hour's forecast error, as MPC does; the simulator enforces SoC and power limits and, with selling, solar-only charging |
 | Transition | the simulator: SoC(t+1) = SoC(t) + 0.9 c − d / 0.9; load, solar and prices from the data. Load and solar are only forecast, so it is partially observed (as for MPC) |
 | Reward | − hourly bill ($) = − (p G − p_exp E) |
 | Episodes | training: random training home, start day and SoC, 168 h, truncated (value bootstrapped, so no reason to empty the battery at the end); evaluation: a full year from 5 kWh |
 | Discount | γ = 0.99 (about 100 h ahead) |
-| Algorithm | PPO (stable-baselines3): continuous action, stable with little tuning; the simulator is fast, so on-policy sample use is affordable. SAC as a comparison if time allows |
+| Algorithm | PPO (on-policy, continuous action, stable with little tuning; the simulator is fast, so on-policy sample use is affordable) and DQN (off-policy: Q-learning with a neural network, discrete action), both from stable-baselines3. SAC as a comparison if time allows |
 | Split | 20 homes train, 10 held-out homes test (every third home); case: 5 kW, selling case A |
 
 ## Default parameters
