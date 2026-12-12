@@ -104,4 +104,6 @@ def scenario(bldg_id: int, pv_kw: float = 5.0, transmission: float = TRANSMISSIO
         d["p_exp"] = price_export()
     elif export:
         raise ValueError(export)
-    return d.dropna()
+    d = d.dropna()
+    d.attrs["export"] = "scaled" if export is True else export      # controllers: does p_exp follow the Flex price?
+    return d
